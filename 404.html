@@ -1,0 +1,11 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Abriendo autorización…</title></head><body><p>Abriendo la pantalla segura de autorización…</p><noscript><p>Activa JavaScript para continuar con el consentimiento OAuth.</p></noscript><script>
+(function(){
+  var base="/Roblox-Game-Creator-Zapia-Consent/";
+  var params=new URLSearchParams(location.search);
+  var auth=params.get("authorization_id");
+  var target=new URL(base,location.origin);
+  if(auth)target.searchParams.set("authorization_id",auth);
+  else for(var pair of params.entries())if(pair[0]==="code"||pair[0]==="error"||pair[0]==="error_description"||pair[0]==="state")target.searchParams.set(pair[0],pair[1]);
+  location.replace(target.toString());
+})();
+</script></body></html>
