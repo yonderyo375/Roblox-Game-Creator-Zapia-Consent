@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b1724">
+<title>Autorizar Roblox Game Creator MCP</title>
+<meta name="description" content="Pantalla de autorización OAuth del relay privado Roblox Game Creator MCP.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Autorizar Roblox Game Creator MCP">
+<meta property="og:description" content="Revisa el cliente y los permisos solicitados antes de aprobar o rechazar.">
+<style>
+:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#edf6ff;background:#09131e;color-scheme:dark}*{box-sizing:border-box}body{min-height:100vh;margin:0;padding:22px;display:grid;place-items:center;background:radial-gradient(ellipse at top,#153746 0,#09131e 68%)}main{width:min(100%,540px);padding:26px;border-radius:22px;border:1px solid #355064;background:#101d29;box-shadow:0 20px 70px #0008}h1{font-size:1.45rem;margin:.2rem 0 1rem}p{line-height:1.55;color:#bfd0dd}.eyebrow,.muted{font-size:.9rem;color:#9bb1c1}.panel{padding:14px;border-radius:13px;background:#142934;border:1px solid #315363;margin:14px 0}.scope{padding:10px 0;border-bottom:1px solid #2b414d;overflow-wrap:anywhere}.scope:last-child{border:0}label{display:block;margin-top:14px;color:#d8e8f3}input,button{font:inherit;width:100%;min-height:48px;padding:11px 14px;border-radius:12px}input{margin:7px 0 12px;background:#0a1520;border:1px solid #496476;color:white}button{margin-top:10px;border:0;background:#35d2a0;color:#061c17;font-weight:700;cursor:pointer}button.secondary{background:#253847;color:#edf6ff}button.reject{background:#422a34;color:#ffe7ed}button:disabled{opacity:.55;cursor:wait}.error{color:#ffc3ca;white-space:pre-wrap}.hidden{display:none}a{color:#8fe5cf}#client{font-weight:700;color:white}.wrap{overflow-wrap:anywhere}
+</style>
+</head>
+<body><main>
+<p class="eyebrow">Roblox Game Creator · relay MCP</p>
+<h1>Revisa la solicitud de conexión</h1>
+<div id="status" class="panel" role="status">Comprobando la solicitud…</div>
+<section id="login" class="hidden">
+<p>Para aprobar o rechazar, inicia sesión en la cuenta propietaria de este relay. Te enviaremos un enlace de un solo uso; nunca escribas aquí tu contraseña ni un código de Roblox.</p>
+<form id="loginForm"><label for="email">Correo de tu cuenta Supabase</label><input id="email" type="email" autocomplete="email" required placeholder="tu correo"><button id="sendLink">Enviar enlace de acceso</button></form>
+<p id="loginMsg" class="muted"></p>
+</section>
+<section id="approval" class="hidden">
+<p>Cliente que solicita acceso: <span id="client">—</span></p>
+<div class="panel"><strong>Permisos solicitados</strong><div id="scopes"></div></div>
+<p id="redirect" class="muted wrap"></p>
+<p class="muted">Autorizar OAuth no habilita por sí solo herramientas de escritura. El editor debe emparejarse y las acciones se limitarán a los permisos mostrados y a la aprobación local.</p>
+<button id="approve">Aprobar acceso</button><button id="deny" class="reject">Rechazar</button>
+</section>
+<p id="err" class="error hidden"></p>
+<p class="muted">Si no reconoces el cliente o el destino, rechaza la solicitud. No introduzcas aquí secretos ni credenciales de Roblox.</p>
+<noscript><p>Esta página necesita JavaScript para consultar los detalles exactos de OAuth y procesar tu decisión. Actívalo y vuelve a abrir el enlace.</p></noscript>
+</main>
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.91.0?bundle";
+const SUPABASE_URL="https://lgljjiraisnzzvtvrczz.supabase.co";
+const SUPABASE_KEY="sb_publishable_758xZO6s8n-Zyu_wR5ObkQ_y2ru1A7U";
+const BASE="https://yonderyo375.github.io/Roblox-Game-Creator-Zapia-Consent/";
+const supabase=createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{flowType:"pkce",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const params=new URLSearchParams(location.search);
+const authorizationId=params.get("authorization_id");
+const $=id=>document.getElementById(id);
+const status=$("status");
+function fail(message){$("err").textContent=message;$("err").classList.remove("hidden");status.classList.add("hidden")}
+function showLogin(){status.textContent="Inicia sesión para revisar esta solicitud OAuth.";$("login").classList.remove("hidden")}
+function row(text){const el=document.createElement("div");el.className="scope";el.textContent=text;return el}
+async function loadAuthorization(){
+ if(!authorizationId){fail("No llegó authorization_id. Vuelve a iniciar la conexión desde Zapia.");return}
+ const {data:{session},error:sessionError}=await supabase.auth.getSession();
+ if(sessionError){fail("No se pudo verificar la sesión: "+sessionError.message);return}
+ if(!session){showLogin();return}
+ $("login").classList.add("hidden");status.textContent="Verificando el nombre del cliente y los permisos solicitados…";
+ const {data,error}=await supabase.auth.oauth.getAuthorizationDetails(authorizationId);
+ if(error){fail("Supabase no pudo verificar los detalles; no apruebes fuera de esta pantalla. "+error.message);return}
+ const d=data?.authorization??data??{};const client=d.client??d.oauth_client??{};
+ $("client").textContent=client.name??client.client_name??d.client_name??"Cliente OAuth sin nombre";
+ const scopeValue=d.scope??d.scopes??"";
+ const scopes=Array.isArray(scopeValue)?scopeValue:(typeof scopeValue==="string"?scopeValue.split(/\s+/).filter(Boolean):[]);
+ const box=$("scopes");box.replaceChildren();
+ if(scopes.length)for(const s of scopes)box.appendChild(row(s));else box.appendChild(row("Supabase no devolvió scopes legibles; no apruebes si no reconoces la solicitud."));
+ const redirect=d.redirect_uri??d.redirectUri??client.redirect_uri??"";
+ $("redirect").textContent=redirect?"Destino de regreso: "+redirect:"No se mostró el destino de regreso. Verifica el cliente antes de aprobar.";
+ $("approval").classList.remove("hidden");status.textContent="Comprueba el cliente, los permisos y el destino antes de decidir.";
+}
+$("loginForm").addEventListener("submit",async e=>{
+ e.preventDefault();const button=$("sendLink");button.disabled=true;$("loginMsg").textContent="Enviando enlace de acceso…";
+ const callback=new URL(BASE);callback.searchParams.set("authorization_id",authorizationId??"");
+ const {error}=await supabase.auth.signInWithOtp({email:$("email").value.trim(),options:{emailRedirectTo:callback.toString(),shouldCreateUser:true}});
+ button.disabled=false;$("loginMsg").textContent=error?"No se pudo enviar el enlace: "+error.message:"Si el correo puede recibir acceso, revisa la bandeja y abre el enlace en este mismo navegador.";
+});
+$("approve").addEventListener("click",async()=>{
+ const b=$("approve");b.disabled=true;const {data,error}=await supabase.auth.oauth.approveAuthorization(authorizationId);b.disabled=false;
+ if(error){fail("No se pudo aprobar: "+error.message);return}
+ const target=data?.redirect_url??data?.redirectUrl??data?.url;if(!target){fail("No se recibió un destino de retorno válido; no redirigí.");return}location.assign(target);
+});
+$("deny").addEventListener("click",async()=>{
+ const b=$("deny");b.disabled=true;const {data,error}=await supabase.auth.oauth.denyAuthorization(authorizationId);b.disabled=false;
+ if(error){fail("No se pudo rechazar: "+error.message);return}
+ const target=data?.redirect_url??data?.redirectUrl??data?.url;if(target)location.assign(target);else{status.textContent="Solicitud rechazada. Puedes cerrar esta página.";$("approval").classList.add("hidden")}
+});
+supabase.auth.onAuthStateChange((event)=>{if(event==="SIGNED_IN"||event==="TOKEN_REFRESHED")void loadAuthorization()});
+void loadAuthorization();
+</script>
+</body></html>
